@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'Task.dart';
 
 class ToDoHome extends StatefulWidget{
   const ToDoHome({super.key});
@@ -8,9 +9,9 @@ class ToDoHome extends StatefulWidget{
 }
 
 class ToDoHomeState extends State<ToDoHome> {
-  final List<String> tasks = []; //タスクのリストを作成
+  final List<Task> tasks = []; //タスクのリストを作成
 
-  void addTask(String task) {
+  void addTask(Task task) {
     setState(() {
       tasks.add(task); //タスクをリストに追加
     });
@@ -35,42 +36,63 @@ class ToDoHomeState extends State<ToDoHome> {
             child: ListView.builder(
               itemCount: tasks.length, //リストのアイテム数だけアイテムを作る
               itemBuilder: (context, index) {
+                final task = tasks[index]; //リストのアイテムを取得
                 return ListTile(
-                  title: Text(tasks[index]), //リストのアイテムを表示
-                  trailing:  Icon(Icons.delete_forever, color: Colors.red), //削除アイコンを表示
+                  title: Text(task.title), //リストのアイテムを表示
+                  subtitle: task.dueDate != null 
+                    ? Text('期限: ${task.dueDate!.year}/${task.dueDate!.month}/${task.dueDate!.day}') //期限が設定されていれば表示
+                    : null, //期限がない場合はnull
+                  trailing:  IconButton(
+                    icon: const Icon(Icons.delete_forever, color: Colors.red),//削除アイコンを表示
+                    onPressed: () {
+                      setState(() {
+                      showDialog( 
+                        context: context, 
+                        builder: (context){ //ダイアログを表示して削除確認
+                          return AlertDialog(
+                            title: const Text('削除確認'),
+                            content: const Text('このタスクを削除しますか？'),
+                            actions: [
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).pop(); //ダイアログを閉じる
+                                },
+                                child: const Text('キャンセル'),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).pop(); //ダイアログを閉じる
+                                  setState(() {
+                                    tasks.removeAt(index); //タップされたアイテムをリストから削除
+                                  });
+                                },
+                                child: const Text('削除'),
+                              ),
+                            ],
+                          );
+                        }
+                      ); //ダイアログを表示
+                    }
+                      );
+                    },
+                  ),
                   onTap: () {
-                    setState(() {
-                    showDialog( 
-                      context: context, 
-                      builder: (context){ //ダイアログを表示して削除確認
-                        return AlertDialog(
-                          title: const Text('削除確認'),
-                          content: const Text('このタスクを削除しますか？'),
-                          actions: [
-                            TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pop(); //ダイアログを閉じる
-                              },
-                              child: const Text('キャンセル'),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pop(); //ダイアログを閉じる
-                                setState(() {
-                                  tasks.removeAt(index); //タップされたアイテムをリストから削除
-                                });
-                              },
-                              child: const Text('削除'),
-                            ),
-                          ],
-                        );
-                      }
-                    ); //ダイアログを表示
-                    });
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => EditTaskPage(
+                          task: task,
+                          onSave: (editedTask) {
+                            setState(() {
+                              tasks[index] = editedTask; //編集されたタスクをリストに反映
+                            });
+                          },
+                        ),
+                      ),
+                    ); //タップされたアイテムを編集する画面に遷移
                   },
-                );
+               );
               },
-
             ),
           ),
         ],
@@ -81,10 +103,11 @@ class ToDoHomeState extends State<ToDoHome> {
 
 
 class ToDoInput extends StatefulWidget {
-  final Function(String) onAdd;
+  final Function(Task) onAdd;
   const ToDoInput({super.key,required this.onAdd});
   @override 
   State<ToDoInput> createState() => ToDoInputState();
+
 }
 
 class ToDoInputState extends State<ToDoInput> {
@@ -98,20 +121,39 @@ class ToDoInputState extends State<ToDoInput> {
 
 void submit(){ //submit関数を作成
   if(controller.text.isNotEmpty){ //入力が空でない場合
-  widget.onAdd(controller.text); //入力されたテキストをonAddに渡す
+  widget.onAdd(Task(title: controller.text, dueDate: selectedDate)); //入力されたテキストをタスクとして追加
   controller.clear(); //入力フォームをクリア
+  setState(() {
+    selectedDate = null; //選択された日付もクリア
+  });
   }
   else{
     return; //入力が空の場合は何もしない
   }
 }
 
+DateTime? selectedDate; //期限として選ばれた日付を保存する変数 [?] は「nullを許容」
+Future<void> pickDate(BuildContext context) async { //非同期処理で日付を選ぶ関数
+  final DateTime? picked = await showDatePicker( //Flutter標準の 日付選択UI（カレンダー） を表示,「picked」に選択された日付が入る
+    context: context,
+    initialDate: DateTime.now(), //初期表示の日付は今日
+    firstDate: DateTime(2000), //最初に選べる日付は2000年
+    lastDate: DateTime(2100), //最後に選べる日付は2100年
+  );
+  if (picked != null) { //もし日付が選ばれたら
+    setState(() { //状態を更新して画面を再描画
+      selectedDate = picked; // //selectedDate にその日付を保存
+    });
+  }
+}
+
+
 @override //親クラス（State クラス）の build メソッドを 上書きして実装する という宣言
 Widget build(BuildContext context) { //画面に表示するUI(入力欄と追加ボタン)を作る
     return  Row(
       children: [
         Expanded( //残りの横幅いっぱいに広がるようにする
-          child: Padding(padding:   const EdgeInsets.all(50.0), //入力欄の周りにパディングを追加
+          child: Padding(padding:EdgeInsetsGeometry.fromLTRB(50, 20, 10, 0), //入力欄の周りにパディングを追加
             child:TextField(
               controller: controller,
                decoration: InputDecoration(
@@ -129,7 +171,17 @@ Widget build(BuildContext context) { //画面に表示するUI(入力欄と追�
           )
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(0,0,70,0), //ボタンの周りにパディングを追加(そのためにcontainerに入れた)
+          margin: const EdgeInsets.fromLTRB(0,10,10,0), //ボタンの周りにマージンを追加
+          child:
+          ElevatedButton (
+            onPressed: () => pickDate(context), //ボタンが押されたときにpickDate関数を呼び出す
+            child: Text(selectedDate == null 
+              ? '期限を選択'
+              : '期限: ${selectedDate!.year}/${selectedDate!.month}/${selectedDate!.day}'), //選択された日付があれば表示、なければ「期限を選択」と表示
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(0,10,70,0), //ボタンの周りにパディングを追加(そのためにcontainerに入れた)
           child: IconButton(
             icon: const Icon(Icons.add),
             onPressed: submit, //ボタンが押されたときにsubmit関数を呼び出す
@@ -140,8 +192,83 @@ Widget build(BuildContext context) { //画面に表示するUI(入力欄と追�
   }
 }
 
+class EditTaskPage extends StatefulWidget {
+  final Task task;
+  final Function(Task) onSave; //タスクを保存するためのコールバック関数
+  const EditTaskPage({super.key, required this.task, required this.onSave});
+  @override
+  State<EditTaskPage> createState() => EditTaskPageState();//状態を持つウィジェットにするためにStateクラスを作成
+}
 
+class EditTaskPageState extends State<EditTaskPage> {
+  late TextEditingController titleController; //タイトル入力用のコントローラー
+  DateTime? selectedDate; //期限として選ばれた日付を保存する変数
 
+  Future<void> pickDate() async { //非同期処理で日付を選ぶ関数
+  //Flutter標準の 日付選択UI（カレンダー） を表示
+  //「picked」に選択された日付が入る
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: selectedDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() {
+        selectedDate = picked;
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    titleController = TextEditingController(text: widget.task.title); //初期値としてタスクのタイトルを設定
+    selectedDate = widget.task.dueDate; //初期値としてタスクの期限を設定
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose(); //コントローラーを破棄
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('タスク編集'),
+        backgroundColor: Colors.deepOrange,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            TextField(
+              controller: titleController,
+              decoration: const InputDecoration(labelText: 'タスクタイトル'),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => pickDate(), //期限を選ぶボタン
+              child: Text(selectedDate == null 
+                ? '期限を選択'
+                : '期限: ${selectedDate!.year}/${selectedDate!.month}/${selectedDate!.day}'),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () {
+                widget.onSave(Task(title: titleController.text, dueDate: selectedDate));
+                Navigator.of(context).pop(); //編集後に前の画面に戻る
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 void main(){
   final a = MaterialApp(
