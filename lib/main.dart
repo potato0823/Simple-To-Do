@@ -1,11 +1,30 @@
 import 'package:flutter/material.dart';
 import 'Task.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class ToDoHome extends StatefulWidget{
+Future<void> saveTasks(List<Task> tasks) async { //タスクのリストを保存する関数
+  final prefs = await SharedPreferences.getInstance();
+  final List<String> jsonList =
+      tasks.map((task) => jsonEncode(task.toJson())).toList();
+  await prefs.setStringList('tasks', jsonList);
+}
+
+Future<List<Task>> loadTasks() async {//タスクのリストを読み込む関数
+  final prefs = await SharedPreferences.getInstance();
+  final List<String>? jsonList = prefs.getStringList('tasks');
+
+  if (jsonList == null) return [];
+
+  return jsonList
+      .map((jsonStr) => Task.fromJson(jsonDecode(jsonStr)))
+      .toList();
+}
+
+class ToDoHome extends StatefulWidget{ 
   const ToDoHome({super.key});
-
   @override
-  State<ToDoHome> createState() => ToDoHomeState();
+  State<ToDoHome> createState() => ToDoHomeState(); 
 }
 
 class ToDoHomeState extends State<ToDoHome> {
@@ -13,7 +32,28 @@ class ToDoHomeState extends State<ToDoHome> {
 
   void addTask(Task task) {
     setState(() {
-      tasks.add(task); //タスクをリストに追加
+      tasks.add(task);//タスクをリストに追加
+      saveTasks(tasks); //タスクを保存する関数を呼び出す
+    });
+  }
+
+    void deleteTask(int index) {
+    setState(() {
+      tasks.removeAt(index); //タスクをリストから削除
+      saveTasks(tasks); //タスクを保存する関数を呼び出す
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    loadData(); //アプリ起動時にタスクを読み込む
+  }
+
+  Future<void> loadData() async {
+    final loadedTasks = await loadTasks(); //保存されているタスクを読み込む
+    setState(() {
+      tasks.addAll(loadedTasks); //読み込んだタスクをリストに追加
     });
   }
 
@@ -37,9 +77,16 @@ class ToDoHomeState extends State<ToDoHome> {
               itemCount: tasks.length, //リストのアイテム数だけアイテムを作る
               itemBuilder: (context, index) {
                 final task = tasks[index]; //リストのアイテムを取得
-                return ListTile(
+                return Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), // カードの間隔
+                  elevation: 3, // 影の強さ
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10), // 角丸
+                  ),
+                child: ListTile(
                   title: Text(task.title), //リストのアイテムを表示
-                  subtitle: task.dueDate != null 
+                  subtitle:Text(task.description??''),
+                  leading: task.dueDate != null 
                     ? Text('期限: ${task.dueDate!.year}/${task.dueDate!.month}/${task.dueDate!.day}') //期限が設定されていれば表示
                     : null, //期限がない場合はnull
                   trailing:  IconButton(
@@ -91,7 +138,7 @@ class ToDoHomeState extends State<ToDoHome> {
                       ),
                     ); //タップされたアイテムを編集する画面に遷移
                   },
-               );
+                ),);
               },
             ),
           ),
@@ -104,28 +151,29 @@ class ToDoHomeState extends State<ToDoHome> {
 
 class ToDoInput extends StatefulWidget {
   final Function(Task) onAdd;
-  const ToDoInput({super.key,required this.onAdd});
+  const ToDoInput({super.key,required this.onAdd,});
   @override 
   State<ToDoInput> createState() => ToDoInputState();
-
 }
 
 class ToDoInputState extends State<ToDoInput> {
-  final controller = TextEditingController();
+  final titleController = TextEditingController();
+  final detailController = TextEditingController();
   @override
   void dispose() {
-    controller.dispose();
+    titleController.dispose();
     super.dispose();
   }
 
 
 void submit(){ //submit関数を作成
-  if(controller.text.isNotEmpty){ //入力が空でない場合
-  widget.onAdd(Task(title: controller.text, dueDate: selectedDate)); //入力されたテキストをタスクとして追加
-  controller.clear(); //入力フォームをクリア
+  if(titleController.text.isNotEmpty){ //入力が空でない場合
+  widget.onAdd(Task(title: titleController.text, description: detailController.text, dueDate: selectedDate)); //入力されたテキストをタスクとして追加
+  titleController.clear(); //入力フォームをクリア
+  detailController.clear();
   setState(() {
     selectedDate = null; //選択された日付もクリア
-  });
+  }); //状態を更新して画面を再描画
   }
   else{
     return; //入力が空の場合は何もしない
@@ -153,9 +201,9 @@ Widget build(BuildContext context) { //画面に表示するUI(入力欄と追�
     return  Row(
       children: [
         Expanded( //残りの横幅いっぱいに広がるようにする
-          child: Padding(padding:EdgeInsetsGeometry.fromLTRB(50, 20, 10, 0), //入力欄の周りにパディングを追加
+          child: Padding(padding:EdgeInsets.fromLTRB(50, 20, 10, 0), //入力欄の周りにパディングを追加
             child:TextField(
-              controller: controller,
+              controller: titleController,
                decoration: InputDecoration(
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.deepOrange),
@@ -169,6 +217,14 @@ Widget build(BuildContext context) { //画面に表示するUI(入力欄と追�
               ),
             ),
           )
+        ),
+        Expanded(
+          child: TextField(
+            controller: detailController,
+            decoration: InputDecoration(
+            hintText:'詳細を入力',
+            ),
+          ),
         ),
         Container(
           margin: const EdgeInsets.fromLTRB(0,10,10,0), //ボタンの周りにマージンを追加
@@ -204,7 +260,7 @@ class EditTaskPageState extends State<EditTaskPage> {
   late TextEditingController titleController; //タイトル入力用のコントローラー
   DateTime? selectedDate; //期限として選ばれた日付を保存する変数
 
-  Future<void> pickDate() async { //非同期処理で日付を選ぶ関数
+  Future<void> pickDate() async { //非同期処理(タスクタイトルから独立した処理)で日付を選ぶ関数
   //Flutter標準の 日付選択UI（カレンダー） を表示
   //「picked」に選択された日付が入る
     final DateTime? picked = await showDatePicker(
