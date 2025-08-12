@@ -198,13 +198,38 @@ Future<void> pickDate(BuildContext context) async { //非同期処理で日付�
 
 @override //親クラス（State クラス）の build メソッドを 上書きして実装する という宣言
 Widget build(BuildContext context) { //画面に表示するUI(入力欄と追加ボタン)を作る
+  double screenWidth = MediaQuery.of(context).size.width;//画面幅取得
     return  Row(
       children: [
-        Expanded( //残りの横幅いっぱいに広がるようにする
-          child: Padding(padding:EdgeInsets.fromLTRB(50, 20, 10, 0), //入力欄の周りにパディングを追加
-            child:TextField(
-              controller: titleController,
-               decoration: InputDecoration(
+      Expanded(child: 
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox( 
+            width: screenWidth * 0.5,
+            child: Padding(padding:EdgeInsets.fromLTRB(30, 20, 10, 0), //入力欄の周りにパディングを追加
+              child:TextField(
+                controller: titleController,
+                decoration: InputDecoration(
+                  enabledBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.deepOrange),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.deepOrange, width: 2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  hintText: 'タスクを入力',
+                ),
+              ),
+            )
+          ),
+          SizedBox(
+            width: screenWidth *0.7,
+            child: Padding(padding: EdgeInsets.fromLTRB(30, 20, 10, 20),
+              child: TextField(
+                controller: detailController,
+                decoration: InputDecoration(
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.deepOrange),
                   borderRadius: BorderRadius.circular(4),
@@ -213,19 +238,13 @@ Widget build(BuildContext context) { //画面に表示するUI(入力欄と追�
                   borderSide: BorderSide(color: Colors.deepOrange, width: 2),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                hintText: 'タスクを入力',
+                hintText:'詳細を入力',
+                ),
               ),
             ),
-          )
-        ),
-        Expanded(
-          child: TextField(
-            controller: detailController,
-            decoration: InputDecoration(
-            hintText:'詳細を入力',
-            ),
           ),
-        ),
+        ]),
+      ),
         Container(
           margin: const EdgeInsets.fromLTRB(0,10,10,0), //ボタンの周りにマージンを追加
           child:
@@ -237,13 +256,13 @@ Widget build(BuildContext context) { //画面に表示するUI(入力欄と追�
           ),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(0,10,70,0), //ボタンの周りにパディングを追加(そのためにcontainerに入れた)
+          padding: const EdgeInsets.fromLTRB(0,10,10,0), //ボタンの周りにパディングを追加(そのためにcontainerに入れた)
           child: IconButton(
             icon: const Icon(Icons.add),
             onPressed: submit, //ボタンが押されたときにsubmit関数を呼び出す
           ),
         ),
-      ],
+      ]
     );
   }
 }
